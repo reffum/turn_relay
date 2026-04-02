@@ -1,0 +1,120 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"os"
+
+	"github.com/pion/dtls/v3"
+	"github.com/pion/dtls/v3/pkg/crypto/selfsign"
+	"github.com/songgao/water"
+	"github.com/vishvananda/netlink"
+)
+
+const UdpPort = 40444
+const TunName = "tun0"
+const TunIP = "10.8.0.2/24"
+
+func main() {
+	iface := setupTunDevice(TunName, TunIP)
+
+	serverAddr := os.Getenv("SERVER_ADDR")
+	addressString := fmt.Sprintf("%s:%d", serverAddr, UdpPort)
+
+	fmt.Printf("Connecting to %s\n", addressString)
+
+	dtlsConn, err := createDtlsConnection(addressString)
+	if err != nil {
+		log.Fatal("Create DTLS connection error:", err)
+	}
+
+	//goland:noinspection GoUnhandledErrorResult
+	defer dtlsConn.Close()
+
+	runProxy(iface, dtlsConn)
+}
+
+func setupTunDevice(name, cidr string) *water.Interface {
+	// Create TUN
+	config := water.Config{DeviceType: water.TUN}
+	config.Name = name
+	iface, err := water.New(config)
+	if err != nil {
+		log.Fatalf("TUN creation error: %v", err)
+	}
+
+	// Configure Link via Netlink
+	link, err := netlink.LinkByName(name)
+	if err != nil {
+		log.Fatalf("Link not found: %v", err)
+	}
+
+	addr, err := netlink.ParseAddr(cidr)
+	if err != nil {
+		log.Fatalf("Invalid IP: %v", err)
+	}
+
+	if err := netlink.AddrAdd(link, addr); err != nil {
+		log.Fatalf("IP Assignment failed: %v", err)
+	}
+
+	if err := netlink.LinkSetUp(link); err != nil {
+		log.Fatalf("Failed to lift link: %v", err)
+	}
+
+	return iface
+}
+
+func createDtlsConnection(addrString string) (*dtls.Conn, error) {
+	// Generate a self-signed certificate
+	certificate, err := selfsign.GenerateSelfSigned()
+	if err != nil {
+		return nil, fmt.Errorf("certificate generate failed: %w", err)
+	}
+
+	addr, err := net.ResolveUDPAddr("udp", addrString)
+	if err != nil {
+		return nil, fmt.Errorf("resolve udp address failed: %w", err)
+	}
+
+	dtlsConn, err := dtls.DialWithOptions(
+		"udp",
+		addr,
+		dtls.WithCertificates(certificate),
+		dtls.WithInsecureSkipVerify(true),
+		dtls.WithExtendedMasterSecret(dtls.RequireExtendedMasterSecret),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("dtls dial failed: %w", err)
+	}
+
+	return dtlsConn, nil
+}
+
+func runProxy(tun *water.Interface, client net.Conn) {
+	//goland:noinspection GoUnhandledErrorResult
+	defer client.Close()
+
+	errChan := make(chan error, 2)
+
+	// Tunnel -> Client (Encapsulate)
+	go func() {
+		_, err := io.Copy(client, tun)
+		errChan <- err
+	}()
+
+	// Client -> Tunnel (Decapsulate)
+	go func() {
+		_, err := io.Copy(tun, client)
+		errChan <- err
+	}()
+
+	// Wait for either side to fail/disconnect
+	err := <-errChan
+	if err != nil && !errors.Is(err, io.EOF) {
+		log.Printf("Proxy error: %v", err)
+	}
+}

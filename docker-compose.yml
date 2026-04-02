@@ -1,0 +1,33 @@
+services:
+  dtls-server:
+    build:
+      context: .
+      dockerfile: ./cmd/server/Dockerfile
+    privileged: true
+    security_opt:
+      - "seccomp:unconfined"
+    cap_add:
+      - SYS_PTRACE
+    networks:
+      - dtls-net
+    ports:
+      - "40000:40000"
+    #tty: true
+    #command: /dlv --listen=:40000 --headless=true --api-version=2 --accept-multiclient exec /server
+
+  dtls-client:
+    build:
+      context: .
+      dockerfile: ./cmd/client/Dockerfile
+    privileged: true
+    depends_on:
+      - dtls-server
+    environment:
+      - SERVER_ADDR=dtls-server
+    networks:
+      - dtls-net
+
+
+networks:
+  dtls-net:
+    driver: bridge
