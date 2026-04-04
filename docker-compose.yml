@@ -22,10 +22,22 @@ services:
     privileged: true
     depends_on:
       - dtls-server
+      - coturn
     environment:
       - SERVER_ADDR=dtls-server
+      - TURN_SERVER=coturn:3478
     networks:
       - dtls-net
+
+  coturn:
+    image: coturn/coturn:latest
+    container_name: internal_coturn
+    restart: always
+    networks:
+      dtls-net:
+        ipv4_address: 172.25.0.100
+    volumes:
+      - ./coturn.conf:/etc/coturn/turnserver.conf:ro
 
 
 networks:
