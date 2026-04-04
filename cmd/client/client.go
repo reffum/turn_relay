@@ -19,15 +19,15 @@ const UdpPort = 40444
 const TunName = "tun0"
 const TunIP = "10.8.0.2/24"
 
-const TurnUsername = "turnuser"
-const TurnPassword = "turnpassword"
+const TurnServer = "155.212.205.69:19302"
+const TurnUsername = "1775364284:590526191373"
+const TurnPassword = "Wa9rambp/aQ/RRlwPlyPkdwvZ44="
 
 func main() {
 	iface := setupTunDevice(TunName, TunIP)
 
 	serverAddr := os.Getenv("SERVER_ADDR")
 	addressString := fmt.Sprintf("%s:%d", serverAddr, UdpPort)
-	TurnServer := os.Getenv("TURN_SERVER")
 
 	fmt.Printf("Connecting to %s\n", addressString)
 
@@ -36,6 +36,7 @@ func main() {
 		log.Fatalf("Failed to create turn relay connection: %v", err)
 	}
 
+	fmt.Printf("Connecting to turn relay connection successful\n")
 	dtlsConn, err := createDtlsConnection(turnRelayConnection, addressString)
 	if err != nil {
 		log.Fatal("Create DTLS connection error:", err)
@@ -79,17 +80,6 @@ func setupTunDevice(name, cidr string) *water.Interface {
 }
 
 func createTurnConnection(turnAddress string, username string, password string) (net.PacketConn, error) {
-	// Connect to the TURN server
-	//udpAddr, err := net.ResolveUDPAddr("udp", turnAddress)
-	//if err != nil {
-	//	return nil, fmt.Errorf("ResolveUDPAddr: %v", err)
-	//}
-	//
-	//conn, err := net.DialUDP("udp", nil, udpAddr)
-	//if err != nil {
-	//	return nil, fmt.Errorf("connect to the TURN server error: %v", err)
-	//}
-
 	conn, err := net.ListenPacket("udp4", "0.0.0.0:0")
 	if err != nil {
 		return nil, fmt.Errorf("create TURN listener error: %v", err)

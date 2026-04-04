@@ -23,6 +23,8 @@ const (
 	MTU     = 1300 // Lowered to account for DTLS/UDP overhead
 )
 
+//TODO: make cancellable
+
 func main() {
 	fmt.Println("Starting server...")
 	// 1. Initialize TUN Device
