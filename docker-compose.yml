@@ -31,3 +31,6 @@ services:
 networks:
   dtls-net:
     driver: bridge
+    ipam:
+      config:
+        - subnet: 172.25.0.0/24
