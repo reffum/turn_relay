@@ -56,8 +56,14 @@ func main() {
 	fmt.Printf("Server online. Interface: %s (%s), Listening: :%d\n", TunName, TunIP, UDPPort)
 
 	// Catch interrupt for graceful shutdown
-	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	stopChan := make(chan os.Signal, 1)
+	signal.Notify(stopChan, os.Interrupt, syscall.SIGTERM)
+
+	go func() {
+		<-stopChan
+		fmt.Println("\r- Ctrl+C pressed in Terminal")
+		_ = listener.Close()
+	}()
 
 	for {
 		fmt.Println("Waiting for client...")
@@ -65,6 +71,10 @@ func main() {
 		// This blocks the entire loop—Accepting only ONE at a time
 		conn, err := listener.Accept()
 		if err != nil {
+			if errors.Is(err, net.ErrClosed) {
+				fmt.Println("Connection closed. Exiting...")
+				break
+			}
 			log.Printf("Accept error: %v", err)
 			continue
 		}
