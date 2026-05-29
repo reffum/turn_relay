@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"context"
 
 	"github.com/pion/dtls/v3"
 	"github.com/pion/dtls/v3/pkg/crypto/selfsign"
@@ -120,6 +121,9 @@ func setupTunDevice(name, cidr string) *water.Interface {
 }
 
 func runProxy(tun *water.Interface, client net.Conn) {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	//goland:noinspection GoUnhandledErrorResult
 	defer client.Close()
 
@@ -138,8 +142,14 @@ func runProxy(tun *water.Interface, client net.Conn) {
 	}()
 
 	// Wait for either side to fail/disconnect
-	err := <-errChan
-	if err != nil && !errors.Is(err, io.EOF) {
-		log.Printf("Proxy error: %v", err)
+	select {
+	case <-ctx.Done():
+		fmt.Printf("Interrupt")
+		return
+	case err := <-errChan:
+		if err != nil && !errors.Is(err, io.EOF) {
+			log.Printf("Proxy error: %v", err)
+		}
+		return
 	}
 }

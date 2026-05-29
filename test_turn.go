@@ -8,9 +8,9 @@ import (
 	"github.com/pion/turn/v2"
 )
 
-const TurnServer = "155.212.205.69:19302"
-const TurnUsername = "1775364284:590526191373"
-const TurnPassword = "Wa9rambp/aQ/RRlwPlyPkdwvZ44="
+const TurnServer = "155.212.197.11:19302"
+const TurnUsername = "1775619133:590526191373"
+const TurnPassword = "CHOetIaNGAvwY4nF5Zny7bI8AQQ="
 
 func createTurnConnection(turnAddress string, username string, password string) (net.PacketConn, error) {
 	conn, err := net.ListenPacket("udp4", "0.0.0.0:0")

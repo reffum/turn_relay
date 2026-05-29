@@ -15,29 +15,40 @@ import (
 	"github.com/vishvananda/netlink"
 )
 
-const UdpPort = 40444
 const TunName = "tun0"
 const TunIP = "10.8.0.2/24"
 
-const TurnServer = "155.212.205.69:19302"
-const TurnUsername = "1775364284:590526191373"
-const TurnPassword = "Wa9rambp/aQ/RRlwPlyPkdwvZ44="
 
 func main() {
 	iface := setupTunDevice(TunName, TunIP)
 
-	serverAddr := os.Getenv("SERVER_ADDR")
-	addressString := fmt.Sprintf("%s:%d", serverAddr, UdpPort)
+	remoteServer := os.Getenv("SERVER_ADDR")
+	turnServer := os.Getenv("TURN_SERVER")
+	turnUsername := os.Getenv("TURN_USERNAME")
+	turnPassword := os.Getenv("TURN_PASSWORD")
 
-	fmt.Printf("Connecting to %s\n", addressString)
+	if remoteServer == "" || turnServer == "" || turnUsername == "" || turnPassword == "" {
+		fmt.Println("Error: one of variable is empty")
+		return
+	}
 
-	turnRelayConnection, err := createTurnConnection(TurnServer, TurnUsername, TurnPassword)
+	fmt.Println("Remote server: ", remoteServer)
+	fmt.Println("TURN server: ", turnServer)
+	fmt.Println("TURN Username: ", turnUsername)
+	fmt.Println("TURN Password: ", turnPassword)
+
+	fmt.Printf("Connecting to %s\n", remoteServer)
+
+	turnRelayConnection, err := createTurnConnection(
+		turnServer,
+		turnUsername,
+		turnPassword)
 	if err != nil {
 		log.Fatalf("Failed to create turn relay connection: %v", err)
 	}
 
 	fmt.Printf("Connecting to turn relay connection successful\n")
-	dtlsConn, err := createDtlsConnection(turnRelayConnection, addressString)
+	dtlsConn, err := createDtlsConnection(turnRelayConnection, remoteServer)
 	if err != nil {
 		log.Fatal("Create DTLS connection error:", err)
 	}
