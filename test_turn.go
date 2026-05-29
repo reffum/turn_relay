@@ -1,5 +1,9 @@
 package main
 
+//
+// Check that the given TURN is avialable
+//
+
 import (
 	"fmt"
 	"log"
